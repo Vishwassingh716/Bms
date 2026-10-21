@@ -1,0 +1,22 @@
+services:
+
+  app:
+    build: .
+    environment:
+      - 'JWT_SECRET=${JWT_SECRET}'
+    ports:
+      - "8080:8080"
+  postgres:
+    image: 'postgres:18'
+    environment:
+      - 'POSTGRES_DB=bms'
+      - 'POSTGRES_PASSWORD=vishwas'
+      - 'POSTGRES_USER=postgres'
+    ports:
+      - '5433:5432'
+
+    volumes:
+      - 'postgres_data:/var/lib/postgresql'
+
+volumes:
+  postgres_data:
