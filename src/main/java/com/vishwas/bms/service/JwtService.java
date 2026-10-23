@@ -1,6 +1,8 @@
 package com.vishwas.bms.service;
 
 
+import com.vishwas.bms.entity.User;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -23,9 +25,11 @@ public class JwtService {
     }
 
     public String generateToken(UserDetails userDetails){
+        User customuser = (User) userDetails;
         return Jwts.builder()
                 .subject(userDetails.getUsername())
                 .issuedAt(new Date())
+                .claim("tid",customuser.getTenant() )
                 .expiration(
                         new Date(
                                 System.currentTimeMillis() + 1000 * 60 * 60)
@@ -44,6 +48,13 @@ public class JwtService {
                 .getSubject();
     }
 
+    public Claims parse(String token) {
+        return Jwts.parser()
+                .verifyWith(secretKey)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();   // verifies signature + expiry
+    }
     public boolean isTokenValid(String token , UserDetails userDetails){
 
         String username = extractusername(token);

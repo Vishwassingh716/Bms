@@ -1,0 +1,73 @@
+package com.vishwas.bms.filter;
+
+import com.vishwas.bms.context.TenantContext;
+import com.vishwas.bms.service.JwtService;
+import com.vishwas.bms.service.TenantRegistry;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
+@Component
+public class JwtTenantFilter extends OncePerRequestFilter {
+
+    private final JwtService jwtService;
+    private final TenantRegistry tenantRegistry;
+    private final UserDetailsService userDetailsService;
+
+    public JwtTenantFilter(JwtService jwtService, TenantRegistry tenantRegistry , UserDetailsService userDetailsService) {
+        this.jwtService = jwtService;
+        this.tenantRegistry = tenantRegistry;
+        this.userDetailsService = userDetailsService;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
+        try {
+            String token = readCookie(req, "access_token");
+            if (token != null) {
+                try {
+                    Claims claims = jwtService.parse(token);          // verifies signature + expiry
+                    UUID tenantId = claims.get("tid", UUID.class);
+                    String schema = tenantRegistry.schemaFor(tenantId); // runs on public (context still empty)
+
+                    UserDetails userDetails = userDetailsService.loadUserByUsername(claims.getSubject());
+                    TenantContext.setTenant(schema);
+
+                    var auth = new UsernamePasswordAuthenticationToken(
+                            userDetails, null,
+                            List.of(new SimpleGrantedAuthority("ROLE_" + claims.get("role", String.class))));
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                } catch (JwtException | IllegalStateException e) {
+                    SecurityContextHolder.clearContext();   // Security will reject protected routes
+                }
+            }
+            chain.doFilter(req, res);
+        } finally {
+            TenantContext.clear();                          // never leak into the next request on this thread
+        }
+    }
+
+    private String readCookie(HttpServletRequest req, String name) {
+        if (req.getCookies() == null) return null;
+        return Arrays.stream(req.getCookies())
+                .filter(c -> c.getName().equals(name))
+                .map(Cookie::getValue).findFirst().orElse(null);
+    }
+}

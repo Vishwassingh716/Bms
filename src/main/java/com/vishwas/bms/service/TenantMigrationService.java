@@ -21,7 +21,7 @@ public class TenantMigrationService {
                 .schemas(schema)              // history table lives inside each tenant schema
                 .defaultSchema(schema)
                 .createSchemas(true)
-                .locations("classpath:db/tenant")
+                .locations("classpath:db/migration/tenant")
                 .load()
                 .migrate();
     }

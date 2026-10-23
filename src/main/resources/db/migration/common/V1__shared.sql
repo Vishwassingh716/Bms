@@ -51,3 +51,8 @@ CREATE TABLE public.user_roles (
 
 CREATE INDEX idx_bms_user_tenant_id
     ON public.bms_user (tenant_id);
+
+
+ALTER TABLE public.roles ADD CONSTRAINT uq_roles_name UNIQUE (name);
+
+INSERT INTO public.roles (name) VALUES ('COMPANY_ADMIN');

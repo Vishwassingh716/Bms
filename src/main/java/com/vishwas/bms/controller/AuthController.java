@@ -3,8 +3,13 @@ package com.vishwas.bms.controller;
 import com.vishwas.bms.dto.LoginRequest;
 import com.vishwas.bms.dto.LoginResponse;
 import com.vishwas.bms.dto.RegisterRequest;
+import com.vishwas.bms.dto.RegisterTenantRequest;
 import com.vishwas.bms.service.AuthService;
+import com.vishwas.bms.service.JwtService;
+import com.vishwas.bms.service.RegisterService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,9 +22,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final RegisterService registrationService;
+    private final JwtService jwtService;
 
-    public AuthController(AuthService authService){
+
+    public AuthController(
+            AuthService authService,
+            RegisterService registrationService,
+            JwtService jwtService){
         this.authService=authService;
+        this.jwtService=jwtService;
+        this.registrationService = registrationService;
     }
 
     @PostMapping("/login")
@@ -54,5 +67,12 @@ public class AuthController {
         );
 
         return ResponseEntity.ok("User registered successfully");
+    }
+
+    @PostMapping("/registertenant")
+    public ResponseEntity<String> register(@Valid @RequestBody RegisterTenantRequest body) {
+        registrationService.register(body);
+             // includes tid + role
+        return ResponseEntity.ok("Tenant registered successfully");
     }
 }
