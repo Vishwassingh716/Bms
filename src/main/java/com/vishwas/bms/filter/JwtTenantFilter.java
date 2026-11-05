@@ -43,18 +43,30 @@ public class JwtTenantFilter extends OncePerRequestFilter {
             String token = readCookie(req, "access_token");
             if (token != null) {
                 try {
-                    Claims claims = jwtService.parse(token);          // verifies signature + expiry
-                    UUID tenantId = claims.get("tid", UUID.class);
+                    Claims claims = jwtService.parse(token);
+
+                    String tid = claims.get("tid", String.class);
+                    UUID tenantId = UUID.fromString(tid);// verifies signature + expiry
+
                     String schema = tenantRegistry.schemaFor(tenantId); // runs on public (context still empty)
 
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(claims.getSubject());
+                    UUID userId = UUID.fromString(claims.getSubject());
                     TenantContext.setTenant(schema);
 
+
                     var auth = new UsernamePasswordAuthenticationToken(
-                            userDetails, null,
+                            userId, null,
                             List.of(new SimpleGrantedAuthority("ROLE_" + claims.get("role", String.class))));
+
+                    auth.setDetails(tenantId);
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 } catch (JwtException | IllegalStateException e) {
+
+                    System.err.println(
+                            "JWT processing failed: "
+                                    + e.getClass().getSimpleName()
+                                    + ": " + e.getMessage()
+                    );
                     SecurityContextHolder.clearContext();   // Security will reject protected routes
                 }
             }

@@ -72,6 +72,7 @@ public class Tenant {
     @Column(name = "status", length = 20)
     private Status status;
 
-
+    @Column(name = "is_verified")
+    private boolean isVerified;
 
 }

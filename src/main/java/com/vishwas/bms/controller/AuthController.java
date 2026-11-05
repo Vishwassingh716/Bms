@@ -1,39 +1,35 @@
 package com.vishwas.bms.controller;
 
-import com.vishwas.bms.dto.LoginRequest;
-import com.vishwas.bms.dto.LoginResponse;
-import com.vishwas.bms.dto.RegisterRequest;
-import com.vishwas.bms.dto.RegisterTenantRequest;
+import com.vishwas.bms.dto.*;
 import com.vishwas.bms.service.AuthService;
 import com.vishwas.bms.service.JwtService;
 import com.vishwas.bms.service.RegisterService;
 import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/auth")
+@AllArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
     private final RegisterService registrationService;
     private final JwtService jwtService;
+    private final RegisterService registerService;
 
 
-    public AuthController(
-            AuthService authService,
-            RegisterService registrationService,
-            JwtService jwtService){
-        this.authService=authService;
-        this.jwtService=jwtService;
-        this.registrationService = registrationService;
-    }
+
 
     @PostMapping("/login")
     public ResponseEntity<String> login(@RequestBody LoginRequest request) {
@@ -74,5 +70,60 @@ public class AuthController {
         registrationService.register(body);
              // includes tid + role
         return ResponseEntity.ok("Tenant registered successfully");
+    }
+
+
+    @GetMapping("/me")
+    public ResponseEntity<?> me(Authentication authentication) {
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        Map<String, Object> user = new HashMap<>();
+
+        user.put("userId", authentication.getName());
+        user.put(
+                "tenantId",
+                authentication.getDetails().toString()
+        );
+        user.put(
+                "roles",
+                authentication.getAuthorities()
+                        .stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .toList()
+        );
+
+        return ResponseEntity.ok(user);
+    }
+
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<?> verifyEmail(
+            @Valid @RequestBody OtpVerificationRequest request) {
+
+        boolean verified = registerService.verifyEmailOtp(
+                request.getEmail(),
+                request.getCode()
+        );
+
+        if (!verified) {
+            return ResponseEntity.badRequest()
+                    .body("Invalid or expired OTP");
+        }
+
+        return ResponseEntity.ok("Email verified successfully. Workspace activated.");
+    }
+
+    @PostMapping("/resend-otp")
+    public ResponseEntity<?> resendOtp(
+            @Valid @RequestBody ResendOtpRequest request) {
+
+        registerService.resendEmailOtp(request.getEmail());
+
+        return ResponseEntity.ok("OTP resent successfully");
     }
 }

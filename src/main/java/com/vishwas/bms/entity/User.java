@@ -3,6 +3,8 @@ package com.vishwas.bms.entity;
 
 import com.vishwas.bms.types.AuthProviderType;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
@@ -32,6 +34,8 @@ public class User implements UserDetails {
     private Tenant tenant ;
 
     @Column(nullable = false , unique = true)
+    @NotBlank
+    @Email
     private String username;
 
     @Column(nullable = false)
@@ -46,6 +50,10 @@ public class User implements UserDetails {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private AuthProviderType authProvider = AuthProviderType.LOCAL;
+
+
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
+    private List<Otp> otps = new ArrayList<>();
 
 
     @ManyToMany
@@ -105,5 +113,16 @@ public class User implements UserDetails {
             return this.tenant.getTenantid();
         }
         return null;
+    }
+
+    public String getTenantName(){
+        if(this.tenant!=null){
+            return this.tenant.getName();
+        }
+        return null;
+    }
+
+    public UUID getId() {
+        return id;
     }
 }

@@ -10,5 +10,7 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
     boolean existsByCompanyCode(String code);
     boolean existsByCompanyEmail(String email);
 
+    Tenant findByCompanyEmail(String email);
+
 }
 

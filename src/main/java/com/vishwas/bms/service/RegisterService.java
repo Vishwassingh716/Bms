@@ -3,6 +3,7 @@ package com.vishwas.bms.service;
 import com.vishwas.bms.component.SchemaNameGenerator;
 import com.vishwas.bms.dto.RegisterRequest;
 import com.vishwas.bms.dto.RegisterTenantRequest;
+import com.vishwas.bms.entity.Otp;
 import com.vishwas.bms.entity.Role;
 import com.vishwas.bms.entity.Tenant;
 import com.vishwas.bms.entity.User;
@@ -11,8 +12,11 @@ import com.vishwas.bms.repository.TenantRepository;
 import com.vishwas.bms.repository.UserRepository;
 import com.vishwas.bms.service.TenantMigrationService;
 import com.vishwas.bms.types.AuthProviderType;
+import com.vishwas.bms.types.OtpType;
 import com.vishwas.bms.types.RoleType;
 import com.vishwas.bms.types.Status;
+import jakarta.transaction.Transactional;
+import lombok.AllArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,11 +24,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 @Service
+@AllArgsConstructor
 public class RegisterService {
 
 
@@ -40,23 +46,10 @@ public class RegisterService {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
     private final SchemaNameGenerator schemaNameGenerator;
+    private final OtpService otpService;
+    private final EmailService emailService;
 
 
-    public RegisterService(TenantRepository tenantRepository,
-                           UserRepository userRepository,
-                           RoleRepository roleRepository,
-                           TenantMigrationService migrationService,
-                           JdbcTemplate jdbc,
-                           PasswordEncoder passwordEncoder,
-                           SchemaNameGenerator schemaNameGenerator) {
-        this.tenantRepository = tenantRepository;
-        this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
-        this.migrationService = migrationService;
-        this.jdbc = jdbc;
-        this.passwordEncoder = passwordEncoder;
-        this.schemaNameGenerator =schemaNameGenerator;
-    }
 
     // NO @Transactional: Flyway DDL uses its own connection, so we compensate manually.
     public User register(RegisterTenantRequest req) {
@@ -107,21 +100,29 @@ public class RegisterService {
 
         // 4. Create + migrate schema, activate tenant, create admin user
         try {
-            migrationService.migrate(schema);
 
-            tenant.setStatus(Status.ACTIVE);
-            tenant = tenantRepository.save(tenant);
+
+
+//            migrationService.migrate(schema);
+
+//            tenant.setStatus(Status.ACTIVE);
+//            tenant = tenantRepository.save(tenant);
 
             User admin = new User(
                     null,                                   // id (UUID generated)
                     tenant,
-                    req.getCompanyName(),                             // username
+                    Email,                             // username
                     passwordHash,
                     true,                                   // enabled
                     null,                                   // createdAt (@CreationTimestamp)
                     AuthProviderType.LOCAL,
+                    new ArrayList<>(),
                     new HashSet<>(Set.of(adminRole)));
-            return userRepository.save(admin);
+            admin =  userRepository.save(admin);
+
+            initiateEmailVerification(Email);
+
+            return admin;
 
         } catch (DataIntegrityViolationException e) {
             rollback(tenant);
@@ -141,5 +142,74 @@ public class RegisterService {
         } catch (Exception ex) {
 //            log.error("Rollback failed for {}. Manual cleanup needed", tenant.getCompanyCode(), ex);
         }
+    }
+
+
+
+//    Email service
+    public void initiateEmailVerification(String email) {
+        User user = userRepository.findByUsername(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        Otp otp = otpService.createOtp(user, OtpType.EMAIL_VERIFICATION);
+        emailService.sendOtpEmail(user.getUsername(), otp.getCode());
+    }
+
+    public boolean verifyEmailOtp(String email, String code) {
+
+        User user = userRepository.findByUsername(email)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "User not found"
+                        )
+                );
+
+        boolean isValid = otpService.validateOtp(
+                user,
+                code,
+                OtpType.EMAIL_VERIFICATION
+        );
+
+        if (!isValid) {
+            return false;
+        }
+
+        Tenant tenant = tenantRepository.findByCompanyEmail(email);
+
+        String schema = tenant.getCompanyCode();
+
+        // Create tenant schema and run Flyway migrations
+        migrationService.migrate(schema);
+
+        // Activate tenant only after successful migration
+        tenant.setStatus(Status.ACTIVE);
+        user.setEnabled(true);
+
+        tenantRepository.save(tenant);
+        userRepository.save(user);
+
+        return true;
+    }
+
+    @Transactional
+    public void resendEmailOtp(String email) {
+
+        String normalizedEmail = email.trim().toLowerCase();
+
+        User user = userRepository.findByUsername(normalizedEmail)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+
+
+        Otp otp = otpService.createOtp(
+                user,
+                OtpType.EMAIL_VERIFICATION
+        );
+
+        emailService.sendOtpEmail(
+                user.getUsername(),
+                otp.getCode()
+        );
     }
 }

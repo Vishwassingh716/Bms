@@ -27,9 +27,9 @@ public class JwtService {
     public String generateToken(UserDetails userDetails){
         User customuser = (User) userDetails;
         return Jwts.builder()
-                .subject(userDetails.getUsername())
+                .subject(customuser.getId().toString())
                 .issuedAt(new Date())
-                .claim("tid",customuser.getTenant() )
+                .claim("tid",customuser.getTenant().toString() )
                 .expiration(
                         new Date(
                                 System.currentTimeMillis() + 1000 * 60 * 60)
