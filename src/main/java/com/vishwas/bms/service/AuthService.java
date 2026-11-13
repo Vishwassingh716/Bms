@@ -1,12 +1,16 @@
 package com.vishwas.bms.service;
 
+import com.vishwas.bms.dto.LoginResponse;
+import com.vishwas.bms.entity.Tenant;
 import com.vishwas.bms.entity.User;
 import com.vishwas.bms.repository.UserRepository;
 import com.vishwas.bms.types.AuthProviderType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -49,15 +53,45 @@ public class AuthService {
         userRepository.save(user);
     }
 
-    public String login(String username , String password){
-        authenticationManager.authenticate(
+    public LoginResponse login(String username, String password) {
+
+        Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         username,
                         password
                 )
         );
-        UserDetails user = userDetailsService.loadUserByUsername(username);
 
-        return jwtService.generateToken(user);
+//        User user = userRepository.findByUsername(username)
+//                .orElseThrow(() ->
+//                        new UsernameNotFoundException("User not found")
+//                );
+
+        User user = (User) authentication.getPrincipal();
+
+
+
+
+
+        if (!"ACTIVE".equals(user.getTenantStatus())) {
+            return new LoginResponse(
+                    false,
+                    "OTP_REQUIRED",
+                    "Please verify your company email before logging in.",
+                    null
+            );
+        }
+
+        // Generate JWT only after tenant verification
+
+
+        String token = jwtService.generateToken(user);
+
+        return new LoginResponse(
+                true,
+                "LOGIN_SUCCESS",
+                "Login successful",
+                token
+        );
     }
 }

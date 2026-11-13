@@ -4,6 +4,7 @@ import com.vishwas.bms.dto.*;
 import com.vishwas.bms.service.AuthService;
 import com.vishwas.bms.service.JwtService;
 import com.vishwas.bms.service.RegisterService;
+import com.vishwas.bms.service.UserService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -27,31 +28,57 @@ public class AuthController {
     private final RegisterService registrationService;
     private final JwtService jwtService;
     private final RegisterService registerService;
+    private final UserService userService;
 
 
 
 
     @PostMapping("/login")
-    public ResponseEntity<String> login(@RequestBody LoginRequest request) {
-        String token = authService.login(request.getUsername() , request.getPassword());
+    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+        LoginResponse response = authService.login(
+                request.getUsername(),
+                request.getPassword()
+        );
+
+        if (!response.isSuccess()) {
+            return ResponseEntity
+                    .status(HttpStatus.FORBIDDEN)
+                    .body(response.getCode());
+        }
 
         ResponseCookie cookie = ResponseCookie
-                .from("access_token", token)
+                .from("access_token", response.getToken())
                 .httpOnly(true)
-                .secure(false) // Local HTTP development only
+                .secure(false)
                 .sameSite("Lax")
                 .path("/")
                 .maxAge(15 * 60)
                 .build();
 
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(response.getMessage());
+    }
+
+
+    @PostMapping("/logout")
+    public ResponseEntity<String> logout() {
+
+        ResponseCookie cookie = ResponseCookie
+                .from("access_token", "")
+                .httpOnly(true)
+                .secure(false)
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(0)
+                .build();
 
         return ResponseEntity.ok()
-                .header(
-                        HttpHeaders.SET_COOKIE,
-                        cookie.toString()
-                )
-                .body("Login successful");
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body("Logged out successfully");
     }
+
+
 
     @PostMapping("/register")
     public ResponseEntity<String> register(
@@ -64,6 +91,7 @@ public class AuthController {
 
         return ResponseEntity.ok("User registered successfully");
     }
+
 
     @PostMapping("/registertenant")
     public ResponseEntity<String> register(@Valid @RequestBody RegisterTenantRequest body) {
@@ -125,5 +153,26 @@ public class AuthController {
         registerService.resendEmailOtp(request.getEmail());
 
         return ResponseEntity.ok("OTP resent successfully");
+    }
+
+
+    @PostMapping("/onboarduser")
+    public ResponseEntity<String> onboard(
+            @RequestBody UserOnboardRequest request) {
+
+        userService.onboardUser(request);
+
+        return ResponseEntity.ok("Account activation request send");
+    }
+
+    @PostMapping("/accept-invitation")
+    public ResponseEntity<?> acceptInvitation(
+            @Valid @RequestBody AcceptInvitationRequest request
+    ) {
+        userService.acceptInvitation(request);
+
+        return ResponseEntity.ok(
+                Map.of("message", "Account activated successfully")
+        );
     }
 }

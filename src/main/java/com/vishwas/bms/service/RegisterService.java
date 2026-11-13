@@ -103,10 +103,7 @@ public class RegisterService {
 
 
 
-//            migrationService.migrate(schema);
 
-//            tenant.setStatus(Status.ACTIVE);
-//            tenant = tenantRepository.save(tenant);
 
             User admin = new User(
                     null,                                   // id (UUID generated)

@@ -22,4 +22,25 @@ public class EmailService {
 
         mailSender.send(message);
     }
+
+    public void sendOnboardEmail(String toEmail, String token) {
+
+        String activationLink =
+                "http://localhost:5173/accept-invitation?token=" + token;
+
+        SimpleMailMessage message = new SimpleMailMessage();
+
+        message.setFrom(env.getProperty("spring.mail.username"));
+        message.setTo(toEmail);
+        message.setSubject("Activate your OneSpace CRM account");
+
+        message.setText(
+                "Your account has been created on OneSpace CRM.\n\n" +
+                        "Click the link below to set your password:\n\n" +
+                        activationLink +
+                        "\n\nThis invitation expires in 24 hours."
+        );
+
+        mailSender.send(message);
+    }
 }

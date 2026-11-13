@@ -7,6 +7,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -24,12 +25,19 @@ public class JwtService {
         );
     }
 
-    public String generateToken(UserDetails userDetails){
-        User customuser = (User) userDetails;
+    public String generateToken(User user){
+        User customuser = user;
         return Jwts.builder()
                 .subject(customuser.getId().toString())
                 .issuedAt(new Date())
                 .claim("tid",customuser.getTenant().toString() )
+                .claim(
+                        "role",
+                        customuser.getAuthorities()
+                                .stream()
+                                .map(GrantedAuthority::getAuthority)
+                                .toList()
+                )
                 .expiration(
                         new Date(
                                 System.currentTimeMillis() + 1000 * 60 * 60)

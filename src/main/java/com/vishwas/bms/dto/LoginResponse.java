@@ -1,14 +1,14 @@
 package com.vishwas.bms.dto;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+@Getter
+@AllArgsConstructor
 public class LoginResponse {
 
+    private boolean success;
+    private String code;
+    private String message;
     private String token;
-
-    public LoginResponse(String token){
-        this.token = token;
-    }
-
-    public String getToken() {
-        return token;
-    }
 }

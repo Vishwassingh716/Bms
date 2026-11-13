@@ -122,7 +122,22 @@ public class User implements UserDetails {
         return null;
     }
 
+    public String getTenantStatus() {
+        if (this.tenant != null) {
+            return this.tenant.getStatus().toString();
+        }
+        return null;
+    }
     public UUID getId() {
         return id;
+    }
+
+
+    public Set<Role> getRoles() {
+        return roles;
+    }
+
+    public LocalDate getCreatedAt(){
+        return createdAt;
     }
 }

@@ -56,6 +56,8 @@ CREATE INDEX idx_bms_user_tenant_id
 ALTER TABLE public.roles ADD CONSTRAINT uq_roles_name UNIQUE (name);
 
 INSERT INTO public.roles (name) VALUES ('COMPANY_ADMIN');
+INSERT INTO public.roles (name) VALUES ('SALES_EXECUTIVE');
+INSERT INTO public.roles (name) VALUES ('PLATFORM_ADMIN');
 
 
 CREATE TABLE public.otps (
@@ -81,3 +83,27 @@ CREATE INDEX idx_otps_user_id
 
 CREATE INDEX idx_otps_user_type
     ON public.otps(user_id, type);
+
+CREATE TABLE public.user_invitation (
+                                        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+                                        user_id UUID NOT NULL,
+
+                                        token_hash VARCHAR(255) NOT NULL UNIQUE,
+
+                                        expires_at TIMESTAMP NOT NULL,
+
+                                        accepted_at TIMESTAMP,
+
+                                        revoked_at TIMESTAMP,
+
+                                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+                                        CONSTRAINT fk_user_invitation_user
+                                            FOREIGN KEY (user_id)
+                                                REFERENCES public.bms_user(id)
+                                                ON DELETE CASCADE
+);
+
+CREATE INDEX idx_user_invitation_user_id
+    ON public.user_invitation(user_id);
