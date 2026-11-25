@@ -1,6 +1,7 @@
 package com.vishwas.bms.entity;
 
 
+import com.vishwas.bms.types.EmployeeStatusType;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -30,6 +31,10 @@ public class Employee {
     @NotBlank
     @Email
     private String emailId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private EmployeeStatusType status;
 
     private String designation;
     private LocalDate joiningDate;

@@ -40,7 +40,7 @@ public class JwtService {
                 )
                 .expiration(
                         new Date(
-                                System.currentTimeMillis() + 1000 * 60 * 60)
+                                System.currentTimeMillis() + 1000 * 60 * 15)
                 )
                 .signWith(secretKey)
                 .compact();

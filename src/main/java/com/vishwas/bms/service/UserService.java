@@ -8,6 +8,7 @@ import com.vishwas.bms.dto.UserResponse;
 import com.vishwas.bms.entity.*;
 import com.vishwas.bms.repository.*;
 import com.vishwas.bms.types.AuthProviderType;
+import com.vishwas.bms.types.EmployeeStatusType;
 import com.vishwas.bms.types.RoleType;
 
 import lombok.RequiredArgsConstructor;
@@ -88,6 +89,7 @@ public class UserService {
                 onboarded.getId(),
                 request.getName(),
                 email,
+                EmployeeStatusType.INVITED,
                 employeeRole.getName().name(),
                 LocalDate.now()
         );
@@ -119,6 +121,7 @@ public class UserService {
                     }
                 }
         );
+
 
 
 

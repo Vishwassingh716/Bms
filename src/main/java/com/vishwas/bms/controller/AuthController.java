@@ -1,10 +1,9 @@
 package com.vishwas.bms.controller;
 
 import com.vishwas.bms.dto.*;
-import com.vishwas.bms.service.AuthService;
-import com.vishwas.bms.service.JwtService;
-import com.vishwas.bms.service.RegisterService;
-import com.vishwas.bms.service.UserService;
+import com.vishwas.bms.entity.RefreshToken;
+import com.vishwas.bms.entity.User;
+import com.vishwas.bms.service.*;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/auth")
@@ -30,11 +30,46 @@ public class AuthController {
     private final RegisterService registerService;
     private final UserService userService;
 
+    private final EmployeeService employeeService;
+
+    private final RefreshTokenService refreshTokenService;
+
+
+
+
+//    @PostMapping("/login")
+//    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+//        LoginResponse response = authService.login(
+//                request.getUsername(),
+//                request.getPassword()
+//        );
+//
+//        if (!response.isSuccess()) {
+//            return ResponseEntity
+//                    .status(HttpStatus.FORBIDDEN)
+//                    .body(response.getCode());
+//        }
+//
+//        ResponseCookie cookie = ResponseCookie
+//                .from("access_token", response.getToken())
+//                .httpOnly(true)
+//                .secure(false)
+//                .sameSite("Lax")
+//                .path("/")
+//                .maxAge(15 * 60)
+//                .build();
+//
+//        return   ResponseEntity.ok()
+//                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+//                .body(response.getMessage());
+//
+//    }
 
 
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+
         LoginResponse response = authService.login(
                 request.getUsername(),
                 request.getPassword()
@@ -46,7 +81,13 @@ public class AuthController {
                     .body(response.getCode());
         }
 
-        ResponseCookie cookie = ResponseCookie
+        UUID userId = UUID.fromString(
+                jwtService.extractusername(response.getToken())
+        );
+
+        String refreshToken = refreshTokenService.createRefreshToken(userId);
+
+        ResponseCookie accessCookie = ResponseCookie
                 .from("access_token", response.getToken())
                 .httpOnly(true)
                 .secure(false)
@@ -55,16 +96,104 @@ public class AuthController {
                 .maxAge(15 * 60)
                 .build();
 
+        ResponseCookie refreshCookie = ResponseCookie
+                .from("refresh_token", refreshToken)
+                .httpOnly(true)
+                .secure(false)
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(7 * 24 * 60 * 60)
+                .build();
+
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .header(HttpHeaders.SET_COOKIE, accessCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
                 .body(response.getMessage());
     }
 
 
-    @PostMapping("/logout")
-    public ResponseEntity<String> logout() {
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refresh(
+            @CookieValue(name = "refresh_token", required = false) String refreshToken
+    ) {
 
-        ResponseCookie cookie = ResponseCookie
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Refresh token missing");
+        }
+
+        try {
+
+            // 1. Validate old refresh token
+            RefreshToken oldToken =
+                    refreshTokenService.validateRefreshToken(refreshToken);
+
+            // 2. Get user from the old refresh token
+            User user = oldToken.getUser();
+
+            // 3. Revoke old refresh token
+            refreshTokenService.revokeToken(oldToken);
+
+            // 4. Generate new access token
+            String newAccessToken = jwtService.generateToken(user);
+
+            // 5. Generate new refresh token
+            String newRefreshToken =
+                    refreshTokenService.createRefreshToken(user.getId());
+
+            // 6. Create access cookie
+            ResponseCookie accessCookie = ResponseCookie
+                    .from("access_token", newAccessToken)
+                    .httpOnly(true)
+                    .secure(false)
+                    .sameSite("Lax")
+                    .path("/")
+                    .maxAge(15 * 60)
+                    .build();
+
+            // 7. Create refresh cookie
+            ResponseCookie refreshCookie = ResponseCookie
+                    .from("refresh_token", newRefreshToken)
+                    .httpOnly(true)
+                    .secure(false)
+                    .sameSite("Lax")
+                    .path("/")
+                    .maxAge(7 * 24 * 60 * 60)
+                    .build();
+
+            // 8. Return both new cookies
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE, accessCookie.toString())
+                    .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
+                    .body("Token refreshed successfully");
+
+        } catch (RuntimeException e) {
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Invalid or expired refresh token");
+        }
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<String> logout(
+            @CookieValue(name = "refresh_token", required = false) String refreshToken
+    ) {
+
+        // Revoke refresh token in DB if it exists and is valid
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            try {
+                RefreshToken token =
+                        refreshTokenService.validateRefreshToken(refreshToken);
+
+                refreshTokenService.revokeToken(token);
+
+            } catch (RuntimeException ignored) {
+                // Logout should still proceed even if token is invalid/expired
+            }
+        }
+
+        // Clear access token cookie
+        ResponseCookie accessCookie = ResponseCookie
                 .from("access_token", "")
                 .httpOnly(true)
                 .secure(false)
@@ -73,8 +202,19 @@ public class AuthController {
                 .maxAge(0)
                 .build();
 
+        // Clear refresh token cookie
+        ResponseCookie refreshCookie = ResponseCookie
+                .from("refresh_token", "")
+                .httpOnly(true)
+                .secure(false)
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(0)
+                .build();
+
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .header(HttpHeaders.SET_COOKIE, accessCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
                 .body("Logged out successfully");
     }
 
@@ -104,28 +244,9 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<?> me(Authentication authentication) {
 
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication instanceof AnonymousAuthenticationToken) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
 
-        Map<String, Object> user = new HashMap<>();
 
-        user.put("userId", authentication.getName());
-        user.put(
-                "tenantId",
-                authentication.getDetails().toString()
-        );
-        user.put(
-                "roles",
-                authentication.getAuthorities()
-                        .stream()
-                        .map(GrantedAuthority::getAuthority)
-                        .toList()
-        );
-
-        return ResponseEntity.ok(user);
+        return authService.mydetails(authentication);
     }
 
 
