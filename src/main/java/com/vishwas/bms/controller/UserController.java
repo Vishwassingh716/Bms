@@ -33,8 +33,9 @@ public class UserController {
     private final UserService userService;
     private final EmployeeService employeeService;
 
+
+//    @PreAuthorize("hasRole('COMPANY_ADMIN')")
     @GetMapping("/employee")
-    @PreAuthorize("hasRole('COMPANY_ADMIN')")
     public ResponseEntity<List<EmployeeResponse>> getAllEmployees() {
         return ResponseEntity.ok(employeeService.getAllEmployees());
     }

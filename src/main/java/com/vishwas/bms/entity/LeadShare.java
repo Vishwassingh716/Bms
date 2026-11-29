@@ -26,21 +26,21 @@ public class LeadShare {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "lead_id", nullable = false)
-    private Leads lead;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "employee_id", nullable = false)
-    private Employee employee;
+    @Column(name = "lead_id", nullable = false)
+    private UUID lead;
+
+
+    @Column(name = "employee_id", nullable = false)
+    private UUID employee;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private LeadAccessLevel accessLevel;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "shared_by", nullable = false)
-    private Employee sharedBy;
+
+    @Column(name = "shared_by", nullable = false)
+    private UUID sharedBy;
 
 
     @CreationTimestamp
