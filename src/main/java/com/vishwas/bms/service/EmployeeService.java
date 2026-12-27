@@ -8,6 +8,7 @@ import com.vishwas.bms.repository.EmployeeRepository;
 import com.vishwas.bms.types.EmployeeStatusType;
 import com.vishwas.bms.types.RoleType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,17 @@ public class EmployeeService {
                 .toList();
     }
 
+
+    public Employee getCurrentEmployee() {
+
+        UUID userId = (UUID) SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getPrincipal();
+
+        return employeeRepository.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Employee not found"));
+    }
 
 
 

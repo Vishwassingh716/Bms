@@ -3,9 +3,9 @@ spring:
     name: bms
 
   datasource:
-    url : jdbc:postgresql://postgres:5432/bms
-    username : postgres
-    password : vishwas
+    url : ${SPRING_DATASOURCE_URL}
+    username : ${POSTGRES_USER}
+    password : ${POSTGRES_PASSWORD}
 
   jpa :
     hibernate:
@@ -41,3 +41,9 @@ jwt:
 logging:
   level:
     org.springframework.security: DEBUG
+
+
+#  datasource:
+#    url : jdbc:postgresql://postgres:5432/bms
+#    username : postgres
+#    password : vishwas
