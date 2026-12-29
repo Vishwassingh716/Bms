@@ -69,7 +69,8 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-                List.of("http://localhost:5173")
+                List.of("http://localhost:5173",
+                        "https://bms-frontend-rop4.onrender.com")
         );
 
         configuration.setAllowedMethods(
